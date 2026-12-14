@@ -1,0 +1,31 @@
+name: Unpack zip
+on:
+  push:
+    branches: [main]
+    paths: ["aftercraft.zip"]
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack
+        run: |
+          [ -f aftercraft.zip ] || { echo "no zip, nothing to do"; exit 0; }
+          unzip -q -o aftercraft.zip -d _unz
+          # GITHUB_TOKEN can't edit workflow files, so skip the zip's .github folder
+          rm -rf _unz/*/.github
+          cp -a _unz/*/. .
+          rm -rf _unz aftercraft.zip
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Unpack aftercraft.zip" || exit 0
+          git push
+      - name: Run CI on the unpacked code
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml
